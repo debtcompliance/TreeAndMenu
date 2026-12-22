@@ -19,18 +19,23 @@ class TreeAndMenu {
 	}
 
 	/**
-	 * Called at extension setup time, install hooks and module resources
+	 * Called at extension setup time, add module resources
 	 */
 	public function setup() {
 		global $wgOut;
 
-		// Add parser hooks
-		$parser = MediaWikiServices::getInstance()->getParser();
-		$parser->setFunctionHook( 'tree', [ $this, 'expandTree' ] );
-		$parser->setFunctionHook( 'menu', [ $this, 'expandMenu' ] );
-
 		// Scripts and styles
 		$wgOut->addModules( 'ext.treeandmenu' );
+	}
+
+	/**
+	 * Register the parser functions on every parser instance
+	 *
+	 * @param Parser $parser
+	 */
+	public static function onParserFirstCallInit( $parser ) {
+		$parser->setFunctionHook( 'tree', [ self::$instance, 'expandTree' ] );
+		$parser->setFunctionHook( 'menu', [ self::$instance, 'expandMenu' ] );
 	}
 
 	/**
@@ -121,9 +126,9 @@ class TreeAndMenu {
 			// wrap in an unclosable top level if root arg passed (and parse root content)
 			$tree = '<ul id="treeData" style="display:none">';
 			if ( array_key_exists( 'root', $atts ) ) {
-				$root = $parser->parse( $atts['root'], $parser->getTitle(), $parser->getOptions(), false, false )->getText(
-					[ 'unwrap' => true ]
-				);
+				$root = $parser->parse( $atts['root'], $parser->getTitle(), $parser->getOptions(), false, false )
+					->runOutputPipeline( $parser->getOptions(), [ 'unwrap' => true ] )
+					->getContentHolderText();
 				$root = $parser->stripOuterParagraph( $root );
 				$html = $tree . '<li class="root">' . $root . $html . '</li></ul>';
 				if ( !array_key_exists( 'minExpandLevel', $opts ) ) {
